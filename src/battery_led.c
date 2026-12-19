@@ -1,18 +1,17 @@
 #include <zephyr/kernel.h>
+#include <zephyr/device.h>
 #include <zephyr/drivers/gpio.h>
 #include <zmk/battery.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/activity_state_changed.h>
 
-#define LED_NODE DT_ALIAS(led0)
-#if !DT_NODE_HAS_STATUS(LED_NODE, okay)
-#error "led0 alias not found: see the note about the LED alias"
-#endif
+/* nice!nano v2 blue LED: P0.15, active high */
+#define LED_PIN 15
 
 #define ON_MS 150
 #define OFF_MS 250
 
-static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(LED_NODE, gpios);
+static const struct device *gpio_dev = DEVICE_DT_GET(DT_NODELABEL(gpio0));
 
 static struct k_work_delayable blink_work;
 static struct k_work_delayable boot_work;
@@ -22,13 +21,13 @@ static int64_t last_blink_ms;
 
 static void blink_handler(struct k_work *work) {
     if (led_on) {
-        gpio_pin_set_dt(&led, 0);
+        gpio_pin_set(gpio_dev, LED_PIN, 0);
         led_on = false;
         if (blinks_left) {
             k_work_schedule(&blink_work, K_MSEC(OFF_MS));
         }
     } else if (blinks_left) {
-        gpio_pin_set_dt(&led, 1);
+        gpio_pin_set(gpio_dev, LED_PIN, 1);
         led_on = true;
         blinks_left--;
         k_work_schedule(&blink_work, K_MSEC(ON_MS));
@@ -72,10 +71,10 @@ ZMK_LISTENER(battery_led, activity_listener);
 ZMK_SUBSCRIPTION(battery_led, zmk_activity_state_changed);
 
 static int battery_led_init(void) {
-    if (!gpio_is_ready_dt(&led)) {
+    if (!device_is_ready(gpio_dev)) {
         return -ENODEV;
     }
-    gpio_pin_configure_dt(&led, GPIO_OUTPUT_INACTIVE);
+    gpio_pin_configure(gpio_dev, LED_PIN, GPIO_OUTPUT_INACTIVE);
     k_work_init_delayable(&blink_work, blink_handler);
     k_work_init_delayable(&boot_work, boot_handler);
     k_work_schedule(&boot_work, K_MSEC(CONFIG_BATTERY_LED_BOOT_DELAY_MS));
