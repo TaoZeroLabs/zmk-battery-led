@@ -1,0 +1,16 @@
+config BATTERY_LED
+    bool "Blink the status LED for battery level on boot and wake"
+    depends on ZMK_BATTERY_REPORTING
+    default n
+
+if BATTERY_LED
+
+config BATTERY_LED_WAKE_GAP_MINUTES
+    int "Minimum minutes between idle-wake blinks"
+    default 30
+
+config BATTERY_LED_BOOT_DELAY_MS
+    int "Delay after boot before reading the battery"
+    default 1000
+
+endif
